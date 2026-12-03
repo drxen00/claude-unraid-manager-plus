@@ -464,4 +464,5 @@ They will be preserved when the container restarts.
 EOF
 fi
 
-echo "CLAUDE.md generated at $DEST"
+# CLAUDE_MD_SHOWN: where it ends up, when DEST is a temporary copy.
+echo "CLAUDE.md generated at ${CLAUDE_MD_SHOWN:-$DEST}"

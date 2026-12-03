@@ -162,7 +162,7 @@ fi
 # writes or chowns it by that name.
 md_tmp=$(mktemp -d)
 as_claude cat /workspace/CLAUDE.md > "$md_tmp/CLAUDE.md" 2>/dev/null || rm -f "$md_tmp/CLAUDE.md"
-CLAUDE_MD_DEST="$md_tmp/CLAUDE.md" /usr/local/bin/generate-claude-md.sh
+CLAUDE_MD_DEST="$md_tmp/CLAUDE.md" CLAUDE_MD_SHOWN=/workspace/CLAUDE.md /usr/local/bin/generate-claude-md.sh
 as_claude sh -c 'cat > /workspace/.CLAUDE.md.new && mv -f /workspace/.CLAUDE.md.new /workspace/CLAUDE.md' < "$md_tmp/CLAUDE.md"
 rm -rf "$md_tmp"
 
@@ -234,7 +234,8 @@ if [ -n "${DISCORD_BOT_TOKEN:-}" ] || [ "$WRAITH_ON" = true ]; then
       echo "Discord: watcher running; reports go to your Discord DMs (morning report: ${REPORT_TIME:-08:00})."
     fi
     if [ "$WRAITH_ON" = true ]; then
-      echo "Wraith: server panel on. Link your Wraith account once: docker exec -it $(hostname) wraith-link"
+      # Whether an account is linked yet, the watcher says (it knows).
+      echo "Wraith: server panel on."
     fi
     if [ -z "${UNRAID_SSH_HOST:-}" ]; then
       echo "Fixes: start/stop/restart work; updates and permission fixes need the host-fix setup: docker exec -it $(hostname) host-fix-setup"

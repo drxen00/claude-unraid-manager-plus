@@ -97,6 +97,37 @@ test('a change asked from outside a chat goes to Approvals, not into the chat th
   assert.equal(events.filter((e) => e.type === 'claude.permission').at(-1).session, st.sessionId);
 });
 
+test('the watcher\'s own Claude runs are not chats: not listed, opened or started in', async () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+  const W = '33333333-3333-4333-8333-333333333333';
+  const line = (cwd) => `${JSON.stringify({ type: 'user', cwd, message: { role: 'user', content: 'hi' } })}\n`;
+  const files = {
+    '/home/claude/.claude/projects/-workspace': [`${A}.jsonl`],
+    '/home/claude/.claude/projects/-workspace-watch': [`${W}.jsonl`],
+  };
+  const c = new ClaudeChats({
+    home: '/home/claude', workspace: '/workspace', hidden: ['/workspace/watch'], uid: 99, gid: 100,
+    fs: {
+      readdir: async (p, o) => {
+        if (p === '/home/claude/.claude/projects') return ['-workspace', '-workspace-watch'];
+        if (p === '/workspace') return [{ name: 'watch', isDirectory: () => true }, { name: 'notes', isDirectory: () => true }];
+        if (files[p]) return files[p];
+        throw Object.assign(new Error('ENOENT'), { o });
+      },
+      stat: async () => ({ mtimeMs: 1, size: 10 }),
+      readFile: async (p) => line(p.includes('-watch/') ? '/workspace/watch' : '/workspace'),
+      unlink: async () => { throw new Error('must not delete'); },
+    },
+    saveUpload: async () => {}, spawnClaude: () => { throw new Error('must not start'); }, signal: () => {},
+    emit: () => {}, notify: () => {}, names: () => ({}), saveNames: async () => {},
+  });
+  assert.deepEqual((await c.sessions()).map((s) => s.id), [A]);
+  await assert.rejects(c.open({ resume: W }), /No such chat/);
+  await assert.rejects(c.open({ cwd: '/workspace/watch' }), /watcher's own folder/);
+  await assert.rejects(c.open({ cwd: '/workspace/watch/x' }), /watcher's own folder/);
+  assert.deepEqual((await c.projectDirs()).dirs, ['/workspace', '/workspace/notes']);
+});
+
 test('linking: with no code out, a stranger\'s tries are refused and not written to the audit log', async () => {
   const audits = [];
   const codes = new LinkCodes();

@@ -27,6 +27,9 @@ export const MODEL_OPTIONS = [
 ];
 const MODEL = /^(|opus|sonnet|haiku|fable|claude-[a-z0-9.-]+)(\[1m\])?$/;
 
+/** Claude Code's folder name under ~/.claude/projects for a working folder. */
+export const projectDirName = (p) => String(p).replace(/[^a-zA-Z0-9]/g, '-');
+
 const family = (m) => (/(opus|sonnet|haiku|fable)/.exec(String(m ?? '')) ?? [])[1] ?? '';
 
 /** One line for the permission card: what the tool would do. */
@@ -107,6 +110,8 @@ export class ClaudeChats {
   /**
    * deps: {
    *   home: Claude's home ('/home/claude'), workspace: '/workspace',
+   *   hidden: folders whose chats are not chats (the watcher's own runs):
+   *       not listed, opened, resumed or started in,
    *   fs: { readFile, readdir, stat, unlink }: ownedfs.mjs, so a link or a
    *       root file planted among the transcripts is never read or deleted,
    *   saveUpload(dir, path, raw): writes the file as Claude's user,
@@ -135,7 +140,9 @@ export class ClaudeChats {
     const out = [];
     let dirs = [];
     try { dirs = await this.d.fs.readdir(this.projects); } catch { return out; }
+    const hide = new Set((this.d.hidden ?? []).map(projectDirName));
     for (const dir of dirs) {
+      if (hide.has(dir)) continue;
       let names = [];
       try { names = await this.d.fs.readdir(join(this.projects, dir)); } catch { continue; }
       for (const n of names) {
@@ -243,7 +250,7 @@ export class ClaudeChats {
     const dirs = [ws];
     try {
       for (const e of await this.d.fs.readdir(ws, { withFileTypes: true })) {
-        if (e.isDirectory() && !e.name.startsWith('.')) dirs.push(join(ws, e.name));
+        if (e.isDirectory() && !e.name.startsWith('.') && !this.#hidden(join(ws, e.name))) dirs.push(join(ws, e.name));
       }
     } catch { /* none */ }
     return { dirs, home: ws };
@@ -255,8 +262,13 @@ export class ClaudeChats {
     const p = resolvePath(ws, String(raw || ws));
     if (p !== ws && !p.startsWith(`${ws}/`)) throw Object.assign(new Error(`Chats run in ${ws} or a folder in it.`), { status: 400, code: 'bad_cwd' });
     const own = join(ws, '.unraid-watch');
-    if (p === own || p.startsWith(`${own}/`)) throw Object.assign(new Error("That is the watcher's own folder."), { status: 400, code: 'bad_cwd' });
+    if (p === own || p.startsWith(`${own}/`) || this.#hidden(p)) throw Object.assign(new Error("That is the watcher's own folder."), { status: 400, code: 'bad_cwd' });
     return p;
+  }
+
+  /** The watcher's own Claude runs' folder (deps.hidden), or below it. */
+  #hidden(p) {
+    return (this.d.hidden ?? []).some((h) => p === h || p.startsWith(`${h}/`));
   }
 
   // ── Live chats ──

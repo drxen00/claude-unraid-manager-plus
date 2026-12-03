@@ -243,7 +243,9 @@ export async function askClaude(cfg, prompt, { asClaude, mode = 'report' }) {
   await asClaude(cfg, ['mkdir', '-p', '--', cfg.claudeCwd], { timeoutMs: 15_000 });
   const long = mode !== 'report';
   const timeoutMs = long ? cfg.fixTimeoutMs : cfg.claudeTimeoutMs;
-  const r = await asClaude(cfg, ['claude', '-p', '--output-format', 'json', '--max-turns', long ? '60' : '30'], {
+  // --no-session-persistence: these one-off runs are not chats, so they are
+  // not saved (they used to fill the Wraith #claude list).
+  const r = await asClaude(cfg, ['claude', '-p', '--no-session-persistence', '--output-format', 'json', '--max-turns', long ? '60' : '30'], {
     input: prompt,
     timeoutMs,
     cwd: cfg.claudeCwd,

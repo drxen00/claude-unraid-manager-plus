@@ -633,6 +633,9 @@ async function main() {
     chats = new ClaudeChats({
       home: cfg.claudeHome,
       workspace: '/workspace',
+      // The watcher's own Claude runs (reports, alerts, Discord replies) are
+      // not chats: not listed, opened or started in.
+      hidden: [cfg.claudeCwd],
       // Claude's user owns the transcripts' folders: only its own regular
       // files are read or deleted there (ownedfs.mjs).
       fs: ownedFs(claudeUid),
