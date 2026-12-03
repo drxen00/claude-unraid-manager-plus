@@ -11,7 +11,8 @@ ARG CLAUDE_CODE_VERSION=2.1.296
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
     && cp -L "$(readlink -f /usr/local/bin/claude)" /claude \
     && chmod 0755 /claude \
-    && /claude --version
+    && /claude --version \
+    && /claude --help | grep -q -- --no-session-persistence
 
 # ── watcher: the Discord reporter (watcher/), dependencies from the lockfile ──
 FROM node:24-trixie-slim AS watcher

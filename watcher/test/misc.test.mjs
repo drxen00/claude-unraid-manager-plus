@@ -127,7 +127,7 @@ test('askClaude: runs claude -p as Claude user with the prompt on stdin', async 
   const cfg = { claudeCwd: `${process.cwd()}/.tmp-watch-cwd`, claudeTimeoutMs: 1000 };
   const r = await askClaude(cfg, 'PROMPT', { asClaude });
   assert.deepEqual(r, { ok: true, text: 'All good.', actions: [] });
-  assert.deepEqual(seen.args.slice(0, 4), ['claude', '-p', '--output-format', 'json']);
+  assert.deepEqual(seen.args.slice(0, 5), ['claude', '-p', '--no-session-persistence', '--output-format', 'json']);
   assert.equal(seen.opts.input, 'PROMPT');
 
   const err = await askClaude(cfg, 'P', { asClaude: async () => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: 'Usage limit reached' }), stderr: '' }) });
