@@ -80,10 +80,11 @@ COPY host-readonly         /usr/local/share/claude-unraid-manager/host-readonly
 COPY host-fix              /usr/local/share/claude-unraid-manager/host-fix
 # The Wraith terminal's wrapper, installed the same way (wraith-terminal-setup).
 COPY host-shell            /usr/local/share/claude-unraid-manager/host-shell
-COPY entrypoint.sh generate-claude-md.sh host boot-mode docker-mode logs claude-guard claude-session unraid-mcp-config host-readonly-setup host-fix-setup wraith-link wraith-terminal-setup /usr/local/bin/
+COPY entrypoint.sh generate-claude-md.sh host boot-mode docker-mode logs claude-guard claude-session unraid-mcp-config host-readonly-setup host-fix-setup wraith-link wraith-terminal-setup claude-login /usr/local/bin/
 RUN chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/generate-claude-md.sh \
              /usr/local/bin/host /usr/local/bin/boot-mode /usr/local/bin/docker-mode /usr/local/bin/logs /usr/local/bin/claude-guard \
-             /usr/local/bin/claude-session /usr/local/bin/unraid-mcp-config /usr/local/bin/host-readonly-setup /usr/local/bin/host-fix-setup /usr/local/bin/wraith-link /usr/local/bin/wraith-terminal-setup
+             /usr/local/bin/claude-session /usr/local/bin/unraid-mcp-config /usr/local/bin/host-readonly-setup /usr/local/bin/host-fix-setup /usr/local/bin/wraith-link /usr/local/bin/wraith-terminal-setup \
+             /usr/local/bin/claude-login
 
 # IS_SANDBOX is deliberately not set: it only serves to allow
 # --dangerously-skip-permissions as root, which this image does not support.

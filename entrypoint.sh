@@ -256,6 +256,10 @@ fi
 if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ ! -f "$CLAUDE_HOME/.claude/.credentials.json" ] \
    && ! grep -qs oauthAccount "$CLAUDE_HOME/.claude.json"; then
   echo "  Login:  not logged in yet — attach and complete the login once"
+elif [ -f "$CLAUDE_HOME/.claude/.credentials.json" ]; then
+  # A claude.ai login lasts about a month; say when it runs out (claude-login
+  # reads it as Claude's user).
+  claude-login --status 2>/dev/null | sed 's/^/  /' || true
 fi
 
 # Keep the container alive without burning CPU. On stop, end the tmux server
