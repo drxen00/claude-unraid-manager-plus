@@ -140,3 +140,11 @@ Unraid runs from RAM. Only `/boot` (the USB flash drive) survives reboots.
 
 Whether you can send Unraid notifications depends on the Docker access mode;
 the "Docker Access" section below says so.
+
+### This container's own login
+
+A claude.ai login lasts about a month; then you and Remote Control stop until
+the user logs in again. `claude-login --status` (read-only) shows when it
+expires. When it is less than a week away, tell the user: Unraid Console,
+`Ctrl-b` then `d`, then `claude-login`. Do not run `claude-login` without
+`--status` yourself; the login needs the user's browser.
