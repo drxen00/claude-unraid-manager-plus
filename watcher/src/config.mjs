@@ -74,6 +74,9 @@ export function loadConfig(env = process.env) {
     stateDir: env.WATCH_STATE_DIR || '/workspace/.unraid-watch',
     claudeUser: env.CLAUDE_USER || 'claude',
     claudeHome: env.CLAUDE_HOME || '/home/claude',
+    // Claude's Docker filter (dockerfilter.mjs, started by the entrypoint);
+    // empty: Claude's runs keep the container's DOCKER_HOST.
+    claudeDockerHost: env.CLAUDE_DOCKER_HOST || '',
     claudeCwd: env.WATCH_CLAUDE_CWD || '/workspace/watch',
     claudeTimeoutMs: int(env.WATCH_CLAUDE_TIMEOUT, 300, 30, 1800, 'WATCH_CLAUDE_TIMEOUT') * 1000,
     // Chat and Fix it runs wait for the owner's taps: up to 15 minutes each.

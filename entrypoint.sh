@@ -15,9 +15,13 @@ export HOST_HELPER_IMAGE="${HOST_HELPER_IMAGE:-alpine:3.21}"
 # Run a command as Claude's user. The Unraid API key, the Discord bot token and
 # the Wraith connection code are dropped from the environment: the MCP server
 # reads the key from a file, and only the watcher (root) uses the others.
+# Behind the socket proxy, Claude's Docker goes through its filter
+# (CLAUDE_DOCKER_HOST, set below), which hides containers' secrets.
 as_claude() {
+  local docker_host=()
+  [ -z "${CLAUDE_DOCKER_HOST:-}" ] || docker_host=(DOCKER_HOST="$CLAUDE_DOCKER_HOST")
   runuser -u "$CLAUDE_USER" -- env -u UNRAID_API_KEY -u DISCORD_BOT_TOKEN -u WRAITH_PANEL_CODE \
-    HOME="$CLAUDE_HOME" USER="$CLAUDE_USER" LOGNAME="$CLAUDE_USER" "$@"
+    HOME="$CLAUDE_HOME" USER="$CLAUDE_USER" LOGNAME="$CLAUDE_USER" "${docker_host[@]}" "$@"
 }
 
 # ── Home and workspace belong to Claude's user ───────────────────────────────
@@ -74,8 +78,28 @@ esac
 case "$DOCKER_MODE" in
   proxy)
     echo "Docker: through the socket proxy (${DOCKER_HOST#unix://})."
+    # Claude's user goes through a filter that hides containers' passwords,
+    # keys and tokens (watcher/src/dockerfilter.mjs); root (this script, the
+    # watcher) uses the proxy itself.
+    FILTER_SOCK=/run/claude-docker/docker.sock
+    (
+      while :; do
+        /usr/local/share/claude-unraid-manager/watcher/node \
+          /usr/local/share/claude-unraid-manager/watcher/src/docker-filter.mjs \
+          "${DOCKER_HOST#unix://}" "$FILTER_SOCK" "$(id -g "$CLAUDE_USER")"
+        echo "Claude's Docker filter stopped (exit $?); restarting in 5 s."
+        sleep 5
+      done
+    ) &
+    for _ in $(seq 50); do [ -S "$FILTER_SOCK" ] && break; sleep 0.1; done
+    export CLAUDE_DOCKER_HOST="unix://$FILTER_SOCK"
     as_claude docker version >/dev/null 2>&1 \
-      || echo "Warning: Claude's user cannot use the proxy socket. In claude-docker-proxy set the socket mode to 0660 and ExtraParams --user 0:100."
+      || echo "Warning: Claude's user cannot reach Docker through its filter ($FILTER_SOCK)."
+    if as_claude env DOCKER_HOST="$DOCKER_HOST" docker version >/dev/null 2>&1; then
+      echo "Warning: Claude's user can still use the proxy socket directly, so passwords and keys in"
+      echo "         containers' settings are not hidden from it. In claude-docker-proxy: Edit,"
+      echo "         Show more settings, set \"Proxy socket mode\" to 0600, Apply; then restart this container."
+    fi
     ;;
   full)
     echo "Docker: raw socket mounted. This container is root-equivalent on the host."

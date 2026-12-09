@@ -1019,6 +1019,8 @@ write_creds 20
 out=$(login --status)
 if [[ "$out" == *"valid until"*"(20 days left)"* ]]; then pass "--status: days left"; else fail "--status: got '$out'"; fi
 if [ -z "$(login --warn)" ]; then pass "--warn quiet with 20 days left"; else fail "--warn spoke with 20 days left"; fi
+out=$(login --expiry)
+if [[ "$out" =~ ^[0-9]{13}$ ]]; then pass "--expiry: milliseconds only"; else fail "--expiry: got '$out'"; fi
 write_creds 3
 out=$(login --warn)
 if [[ "$out" == *"expires on"*"(3 days left)"*"claude-login"* ]]; then pass "--warn: expires soon"; else fail "--warn soon: got '$out'"; fi
@@ -1028,6 +1030,7 @@ if [[ "$out" == *"EXPIRED"*"claude-login"* ]]; then pass "--warn: expired"; else
 write_creds ""
 out=$(login --status)
 if [[ "$out" == *"expiry date not recorded"* ]] && [ -z "$(login --warn)" ]; then pass "no expiry field: reported, no warning"; else fail "no expiry field: got '$out'"; fi
+if [ -z "$(login --expiry)" ]; then pass "--expiry: nothing when not recorded"; else fail "--expiry printed without a date"; fi
 echo '{"mcpOAuth": {"x": {"expiresAt": 1, "refreshTokenExpiresAt": 1}}}' > "$LCFG/.credentials.json"
 out=$(login --status)
 if [[ "$out" == *"not logged in"* ]]; then pass "MCP tokens alone are not a claude.ai login"; else fail "MCP-only creds: got '$out'"; fi

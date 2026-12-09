@@ -157,8 +157,9 @@ pinned by digest, configured entirely by `unraid-template-socket-proxy.xml`:
   digit, so `..` path segments cannot match.
 - **Reachability:** `--network none`. It serves the filtered API as a unix
   socket in `/var/run/claude-docker-proxy` on the host (RAM, recreated each
-  start, mode 0660, group users). Only claude-unraid-manager mounts that
-  directory, read-only.
+  start, mode 0600, root only). Only claude-unraid-manager mounts that
+  directory, read-only, and only its root uses the socket: Claude's user goes
+  through the filter below.
   Per-container label allowlists are disabled in unix-socket mode, so no other
   container can grant itself access.
 - **Hardening:** `--read-only --cap-drop ALL --cap-add DAC_OVERRIDE
@@ -166,9 +167,18 @@ pinned by digest, configured entirely by `unraid-template-socket-proxy.xml`:
   the Docker socket is `root:docker` 0660. Its one capability, DAC_OVERRIDE,
   lets it create the socket in `/var/run/claude-docker-proxy`, which Unraid
   creates as `nobody:users` 0755.
-- **Still visible through it:** `docker inspect` returns each container's
-  environment variables (passwords, API keys) and `docker logs` whatever an
-  app logs. The proxy cannot redact responses.
+- **Claude's filter:** the proxy can refuse a request but not change an
+  answer, and `docker inspect` returns each container's environment
+  variables (passwords, API keys), `docker ps` its full command line
+  (tunnel tokens). So Claude's user reaches Docker through a small filter
+  in claude-unraid-manager (`watcher/src/dockerfilter.mjs`, run by root at
+  `/run/claude-docker/docker.sock`). It shows those values as `<hidden>`
+  (names stay; PUID, PGID, TZ, ports and the like stay readable), refuses
+  API versions below 1.24 and connection upgrades, and lets start, stop and
+  restart carry no settings. Everything else goes on to the proxy's
+  allowlist. The container log warns if Claude's user can still reach the
+  proxy socket itself (a socket mode other than 0600).
+- **Still visible:** `docker logs` shows whatever an app logs.
 - **Tested:** `tests/proxy-acceptance.sh` starts the proxy exactly as the
   template defines it and checks every allowed and refused call above against
   a real Docker daemon in CI, then that nothing changed.
