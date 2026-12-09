@@ -10,6 +10,7 @@
 #   claude-login --status    print how long the login is still valid
 #   claude-login --warn      print a warning only when it expires within
 #                            WARN_DAYS days (default 7) or has expired
+#   claude-login --expiry    print only the expiry (ms since epoch), if known
 #
 # Logging in happens in a plain shell rather than in Claude's TUI: there the
 # URL prints on one line, and the browser console can select it as a whole.
@@ -128,6 +129,11 @@ restart_session() {
 case "${1:-}" in
   --status) print_status all; exit 0 ;;
   --warn)   print_status warn; exit 0 ;;
+  --expiry)
+    # For the watcher (root), which so never reads the credentials itself.
+    read -r _ _ exp <<<"$(login_state)"
+    [ -n "${exp:-}" ] && printf '%s\n' "$exp"
+    exit 0 ;;
   -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
 esac
 

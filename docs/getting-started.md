@@ -141,14 +141,15 @@ key does not expire this way.)
 - The container's log (Docker tab → container icon → **Logs**) shows the date
   at every start, e.g. `Login: claude.ai, valid until 2027-01-05 10:12 (27 days left)`.
 - In the last week, leaving the session with `Ctrl-b` `d` shows a warning,
-  and Claude mentions it when you ask.
+  and Claude mentions it when you ask. With the watcher set up, Wraith
+  #alerts and Discord also warn you, and again if it has run out.
 - `claude-login --status` prints the date at any time.
 
 **Renewing the login:** open the Console, press `Ctrl-b`, then `d`, and run
 `claude-login` in the shell you land in. It prints the login URL on one line,
 waits for the code from the browser, and then restarts Claude in the session
-so Remote Control reconnects with the new login. Then run `bash`
-goes back in. (`/login` inside Claude works too, but its URL is wrapped
+so Remote Control reconnects with the new login. Run `bash` to go
+back in. (`/login` inside Claude works too, but its URL is wrapped
 across several lines, which makes it hard to copy.)
 
 **Copying text from the console:** the session runs in tmux with mouse

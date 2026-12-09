@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { ActionBook, CATALOG, describeOffer, validateSuggestions } from './actions.mjs';
 import { askClaude, chatPrompt, fixPrompt, incidentPrompt, morningPrompt } from './claude.mjs';
 import { collect, parseDockerPs } from './checks.mjs';
+import { loginExpiry, loginFindings } from './login.mjs';
 import { loadConfig } from './config.mjs';
 import { approvalRow, startDiscord } from './discord.mjs';
 import { APPROVAL_MS, FixBroker, HOST_FIX_FILES, HOST_FIX_LATEST, serveFixSocket } from './fix.mjs';
@@ -20,7 +21,7 @@ import {
   addAlert, addMute, addNote, describeCondition, describeRule, emptyPrefs, listRules, matches,
   mutedBy, normalizePrefs, parseMuteArgs, partition, removeRules, restoreRules, step, validIds,
 } from './rules.mjs';
-import { asClaude, run } from './run.mjs';
+import { asClaude, claudeDockerEnv, run } from './run.mjs';
 import { pinStateDir } from './statedir.mjs';
 import { msUntil } from './schedule.mjs';
 import { AlertFeed, LinkCodes, createPanelApi } from './panel.mjs';
@@ -287,7 +288,7 @@ async function main() {
     try {
       const res = await collect(cfg, { run, asClaude });
       containers = res.containers.length ? res.containers : containers;
-      const findings = [...res.findings, ...failureFindings(res.failed), ...(uptime ? uptime.findings() : [])];
+      const findings = [...res.findings, ...failureFindings(res.failed), ...(uptime ? uptime.findings() : []), ...(await loginCheck())];
       const d = diff(state, findings, res.failed);
       state = d.state;
       await saveState();
@@ -335,16 +336,20 @@ async function main() {
         if (resolved.length) {
           await say(`✅ **Cleared:**\n${resolved.map((i) => `• ${i.title}`).join('\n')}`);
         }
-        if (raised.length && (await investigate(raised))) {
-          await say(`${plainList(raised)}\n\n_Claude is looking into this in your Wraith Claude channel._`);
-        } else if (raised.length) {
+        // Claude's own login running out is not for Claude to look into (it
+        // needs the owner's browser; once expired, Claude cannot run at all).
+        for (const i of raised.filter((x) => x.source === 'login')) await say(`🔑 **${i.title}**\n${i.detail}`);
+        const forClaude = raised.filter((x) => x.source !== 'login');
+        if (forClaude.length && (await investigate(forClaude))) {
+          await say(`${plainList(forClaude)}\n\n_Claude is looking into this in your Wraith Claude channel._`);
+        } else if (forClaude.length) {
           withClaude(async () => {
-            const r = await ask(incidentPrompt(raised, shownIncidents(), ctx()));
+            const r = await ask(incidentPrompt(forClaude, shownIncidents(), ctx()));
             if (r.ok) {
-              const head = raised.some((i) => i.severity === 'critical') ? '🔴 **New problem**' : '⚠️ **New problem**';
-              await respond(`${head}\n${r.text}`, r.actions, { fixFor: raised });
+              const head = forClaude.some((i) => i.severity === 'critical') ? '🔴 **New problem**' : '⚠️ **New problem**';
+              await respond(`${head}\n${r.text}`, r.actions, { fixFor: forClaude });
             } else {
-              await say(`${plainList(raised)}\n\n_(Claude could not look into this: ${r.error})_`);
+              await say(`${plainList(forClaude)}\n\n_(Claude could not look into this: ${r.error})_`);
             }
           }).catch((err) => console.error(`unraid-watch: incident report failed: ${err.stack ?? err}`));
         }
@@ -357,6 +362,16 @@ async function main() {
         setTimeout(() => check().catch((err) => console.error(`unraid-watch: check failed: ${err.stack ?? err}`)), 1000);
       }
     }
+  }
+
+  // Claude's login expiry (login.mjs): looked up at most once an hour.
+  let login = { at: 0, findings: [] };
+  async function loginCheck() {
+    if (Date.now() - login.at > 3_600_000) {
+      const exp = await loginExpiry(cfg, asClaude).catch(() => null);
+      login = { at: Date.now(), findings: loginFindings(exp) };
+    }
+    return login.findings;
   }
 
   /** A report-style entry in Wraith's #alerts, with a push. */
@@ -649,7 +664,7 @@ async function main() {
       spawnClaude: (args, { cwd, chatId }) => spawn('runuser', [
         '-u', cfg.claudeUser, '--',
         'env', '-u', 'UNRAID_API_KEY', '-u', 'DISCORD_BOT_TOKEN', '-u', 'WRAITH_PANEL_CODE',
-        `HOME=${cfg.claudeHome}`, `USER=${cfg.claudeUser}`, `LOGNAME=${cfg.claudeUser}`, `WRAITH_CHAT_ID=${chatId}`,
+        `HOME=${cfg.claudeHome}`, `USER=${cfg.claudeUser}`, `LOGNAME=${cfg.claudeUser}`, `WRAITH_CHAT_ID=${chatId}`, ...claudeDockerEnv(cfg),
         'claude', ...args,
       ], { cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'] }),
       // The whole process group: runuser and the claude under it.

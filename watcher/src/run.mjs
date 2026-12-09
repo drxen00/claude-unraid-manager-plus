@@ -29,12 +29,18 @@ export function run(cmd, args, { input, timeoutMs = 60_000, env, cwd } = {}) {
   });
 }
 
+/** DOCKER_HOST for Claude's processes: its filter, which hides containers' secrets. */
+export function claudeDockerEnv(cfg) {
+  return cfg.claudeDockerHost ? [`DOCKER_HOST=${cfg.claudeDockerHost}`] : [];
+}
+
 // Run as Claude's unprivileged user, without the watcher's secrets.
 export function asClaude(cfg, args, opts = {}) {
   return run('runuser', [
     '-u', cfg.claudeUser, '--',
     'env', '-u', 'UNRAID_API_KEY', '-u', 'DISCORD_BOT_TOKEN', '-u', 'WRAITH_PANEL_CODE',
     `HOME=${cfg.claudeHome}`, `USER=${cfg.claudeUser}`, `LOGNAME=${cfg.claudeUser}`,
+    ...claudeDockerEnv(cfg),
     ...args,
   ], opts);
 }
